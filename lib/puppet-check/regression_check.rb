@@ -17,14 +17,17 @@ begin
     end
 
     # regression testing
-    # def self.regression(nodes, octoconfig)
-    #   options = RegressionCheck.config(octoconfig)
-    #   nodes.each { |node| stuff }
-    # end
+    def self.regression(interface_nodes, octoconfig)
+      options = config(octoconfig)
+      nodes = options.key?(:node) ? [options[:node]] : interface_nodes
+      # compute the catalog differences for each node, and return them keyed by node
+      nodes.to_h { |node| [node, OctocatalogDiff::API::V1.catalog_diff(options.merge(node: node)).diffs] }
+    end
 
     # config file loading
     private_class_method def self.config(octoconfig)
-      OctocatalogDiff::API::V1.config(filename: octoconfig)
+      # test mode raises an error for a missing config file instead of silently returning empty settings
+      OctocatalogDiff::API::V1.config(filename: octoconfig, test: true)
     end
   end
 rescue LoadError

@@ -68,6 +68,18 @@ describe PuppetCheck do
     end
   end
 
+  context '.regression_output' do
+    # a diff in the traditional octocatalog-diff format: type of change, then type and title delimited by form feed
+    let(:diff) { Struct.new(:diff_type, :type, :title).new('+', 'File', '/tmp/foo') }
+
+    it 'returns a pass without output when there are no catalog differences' do
+      expect { expect(PuppetCheck.regression_output('good.example.com' => [])).to eql(0) }.not_to output.to_stdout
+    end
+    it 'returns a failure and outputs the nodes with catalog differences' do
+      expect { expect(PuppetCheck.regression_output('good.example.com' => [], 'changed.example.com' => [diff])).to eql(2) }.to output("The following nodes have catalog differences:\n-- changed.example.com:\n+ File[/tmp/foo]\n").to_stdout
+    end
+  end
+
   context '.parse_paths' do
     before(:each) { Dir.chdir(FIXTURES_DIR) }
 

@@ -135,7 +135,7 @@ usage: puppet-check [options] paths
         --fail-on-warnings           Fail on warnings
     -s, --style                      Enable style checks
         --smoke                      Enable smoke testing
-    -r, --regression                 Enable regression testing (in progress, do not use)
+    -r, --regression (beta)          Enable regression testing
         --public cert.pem            Public key for EYAML checks
         --private cert.pem           Private key for EYAML checks
     -o, --output format              Format for results output (default is text): text, json, or yaml
@@ -175,7 +175,7 @@ settings = {}
 settings[:fail_on_warnings] = true # default false
 settings[:style] = true # default false
 settings[:smoke] = true # default false
-settings[:regression] = true # in progress, do not use; default false
+settings[:regression] = true # default false
 settings[:public] = 'public.pem' # default nil
 settings[:private] = 'private.pem' # default nil
 settings[:output_format] = 'yaml' # also 'json'; default 'text'
@@ -264,7 +264,7 @@ settings = {}
 settings[:fail_on_warnings] = true # default false
 settings[:style] = true # default false
 settings[:smoke] = true # default false
-settings[:regression] = true # in progress, do not use; default false
+settings[:regression] = true # default false
 settings[:public] = 'public.pem' # default nil
 settings[:private] = 'private.pem' # default nil
 settings[:output_format] = 'yaml' # also 'json'; default 'text'

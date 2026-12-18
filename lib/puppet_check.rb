@@ -38,32 +38,30 @@ class PuppetCheck
         require_relative 'puppet-check/regression_check'
 
         # perform smoke checks if there were no errors and the user desires
-        catalog = RegressionCheck.smoke(settings[:octonodes], settings[:octoconfig]) if settings[:smoke]
+        check = 'smoke'
+        RegressionCheck.smoke(settings[:octonodes], settings[:octoconfig]) if settings[:smoke]
+
+        # perform regression checks if there were no errors and the user desires
+        check = 'regression'
+        node_diffs = settings[:regression] ? RegressionCheck.regression(settings[:octonodes], settings[:octoconfig]) : {}
       # if octocatalog-diff is not installed then continue immediately
       rescue NameError
         puts 'puppet-check: immediately continuing to results'
         0
-      # smoke check failure? output message and return 2
-      rescue OctocatalogDiff::Errors::CatalogError => err
-        puts 'There was a smoke check error:'
+      # missing or malformed octocatalog-diff config file? output message and return 2
+      rescue OctocatalogDiff::Errors::ConfigurationFileNotFoundError, OctocatalogDiff::Errors::ConfigurationFileContentError => err
+        puts "There was an octocatalog-diff configuration error during the #{check} check:"
         puts err
-        puts catalog.error_message unless catalog.valid?
+        2
+      # smoke or regression check catalog compilation failure? output message and return 2
+      rescue OctocatalogDiff::Errors::CatalogError => err
+        puts "There was a catalog compilation error during the #{check} check:"
+        puts err
         2
       else
-        0
+        # regression check differences? output them and return 2; everything passed? return 0
+        self.class.regression_output(node_diffs)
       end
-      # perform regression checks if there were no errors and the user desires
-      # begin
-      #   catalog = RegressionCheck.regression(settings[:octonodes], settings[:octoconfig]) if settings[:regression]
-      # rescue OctocatalogDiff::Errors::CatalogError => err
-      #   puts 'There was a catalog compilation error during the regression check:'
-      #   puts err
-      #   puts catalog.error_message unless catalog.valid?
-      #   2
-      # end
-
-      # code to output differences in catalog?
-      # everything passed? return 0
     else
       # error files? return 2
       2
@@ -93,6 +91,19 @@ class PuppetCheck
       puppetlint_args: [],
       rubocop_args: []
     }.merge(settings)
+  end
+
+  # output the catalog differences from the regression check and return the exit code
+  def self.regression_output(node_diffs)
+    # only nodes with differences are considered failures
+    changed_nodes = node_diffs.reject { |_node, diffs| diffs.empty? }
+    return 0 if changed_nodes.empty?
+
+    puts 'The following nodes have catalog differences:'
+    changed_nodes.each do |node, diffs|
+      puts "-- #{node}:\n#{diffs.map { |diff| "#{diff.diff_type} #{diff.type}[#{diff.title}]" }.join("\n")}"
+    end
+    2
   end
 
   # parse the paths and return the array of files

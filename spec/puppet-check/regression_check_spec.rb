@@ -12,8 +12,16 @@ begin
       it 'loads in a good octocatalog-diff config file' do
         expect { RegressionCheck.send(:config, "#{OCTOCATALOG_DIFF_DIR}octocatalog_diff.cfg.rb") }.not_to raise_exception
       end
+      it 'raises an appropriate error if the file does not exist' do
+        expect { RegressionCheck.send(:config, "#{OCTOCATALOG_DIFF_DIR}does_not_exist.cfg.rb") }.to raise_error(OctocatalogDiff::Errors::ConfigurationFileNotFoundError)
+      end
       it 'loads in the settings from the file correctly' do
-        # TODO
+        expect(RegressionCheck.send(:config, "#{OCTOCATALOG_DIFF_DIR}octocatalog_diff.cfg.rb")).to include(
+          hiera_config: a_string_ending_with('hiera.yaml'),
+          hiera_path: a_string_ending_with('hieradata'),
+          fact_file: a_string_ending_with('facts.yaml'),
+          puppet_binary: '/usr/local/bin/puppet'
+        )
       end
     end
 
@@ -28,12 +36,47 @@ begin
         end
       end
       it 'returns a failure for a good and bad catalog' do
-        # RegressionCheck.smoke(['good.example.com', 'syntax_error.example.com'], "#{FIXTURES_DIR}octocatalog_diff.cfg.rb")
+        # compilation is stubbed so that this test is not dependent upon the local puppet installation
+        allow(OctocatalogDiff::API::V1).to receive(:catalog) do |options|
+          raise OctocatalogDiff::Errors::CatalogError, 'syntax error' if options[:node] == 'syntax_error.example.com'
+        end
+
+        expect { RegressionCheck.smoke(['good.example.com', 'syntax_error.example.com'], "#{OCTOCATALOG_DIFF_DIR}octocatalog_diff.cfg.rb") }.to raise_error(OctocatalogDiff::Errors::CatalogError, 'syntax error')
+        expect(OctocatalogDiff::API::V1).to have_received(:catalog).twice
       end
     end
 
     context '.regression' do
-      # TODO
+      let(:octoconfig) { "#{OCTOCATALOG_DIFF_DIR}octocatalog_diff.cfg.rb" }
+      let(:addition) { OctocatalogDiff::API::V1::Diff.new(['+', "File\f/tmp/foo", { 'type' => 'File' }, { 'file' => 'foo.pp', 'line' => 1 }]) }
+
+      # catalog compilation is stubbed so that these tests are not dependent upon the local puppet installation
+      it 'returns no differences for a node with identical catalogs' do
+        allow(OctocatalogDiff::API::V1).to receive(:catalog_diff).and_return(OpenStruct.new(diffs: []))
+
+        expect(RegressionCheck.regression(['good.example.com'], octoconfig)).to eql('good.example.com' => [])
+      end
+      it 'returns the differences keyed by node for nodes with differing catalogs' do
+        allow(OctocatalogDiff::API::V1).to receive(:catalog_diff) do |options|
+          OpenStruct.new(diffs: options[:node] == 'changed.example.com' ? [addition] : [])
+        end
+
+        node_diffs = RegressionCheck.regression(%w[good.example.com changed.example.com], octoconfig)
+        expect(node_diffs.keys).to eql(%w[good.example.com changed.example.com])
+        expect(node_diffs['good.example.com']).to be_empty
+        expect(node_diffs['changed.example.com']).to eql([addition])
+      end
+      it 'passes the config file settings and the node to octocatalog-diff' do
+        allow(OctocatalogDiff::API::V1).to receive(:catalog_diff).and_return(OpenStruct.new(diffs: []))
+
+        RegressionCheck.regression(['good.example.com'], octoconfig)
+        expect(OctocatalogDiff::API::V1).to have_received(:catalog_diff).with(hash_including(node: 'good.example.com', puppet_binary: '/usr/local/bin/puppet'))
+      end
+      it 'raises an appropriate error if a catalog fails to compile' do
+        allow(OctocatalogDiff::API::V1).to receive(:catalog_diff).and_raise(OctocatalogDiff::Errors::CatalogError, 'syntax error')
+
+        expect { RegressionCheck.regression(['syntax_error.example.com'], octoconfig) }.to raise_error(OctocatalogDiff::Errors::CatalogError, 'syntax error')
+      end
     end
   end
 rescue NameError

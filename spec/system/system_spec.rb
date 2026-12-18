@@ -12,7 +12,7 @@ describe PuppetCheck do
       if CI_ENV
         expect(PuppetCheck::CLI.run(%w[-s --puppet-lint no-hard_tabs-check,no-140chars-check --rubocop Layout/LineLength,Style/Encoding --public keys/public_key.pkcs7.pem --private keys/private_key.pkcs7.pem .])).to eql(2)
       else
-        expect(PuppetCheck::CLI.run(%w[-s --puppet-lint no-hard_tabs-check,no-140chars-check --rubocop Layout/LineLength,Style/Encoding --public keys/public_key.pkcs7.pem --private keys/private_key.pkcs7.pem --smoke -n good.example.com --octoconfig spec/octocatalog-diff/octocatalog-diff.cfg.rb .])).to eql(2)
+        expect(PuppetCheck::CLI.run(%W[-s --puppet-lint no-hard_tabs-check,no-140chars-check --rubocop Layout/LineLength,Style/Encoding --public keys/public_key.pkcs7.pem --private keys/private_key.pkcs7.pem --smoke -n good.example.com --octoconfig #{OCTOCATALOG_DIFF_DIR}octocatalog_diff.cfg.rb .])).to eql(2)
       end
 
       expect(PuppetCheck.files[:errors].length).to eql(12)
@@ -66,7 +66,7 @@ describe PuppetCheck do
         unless CI_ENV
           settings[:smoke] = true
           settings[:octonodes] = %w[good.example.com]
-          settings[:octoconfig] = 'spec/octocatalog-diff/octocatalog-diff.cfg.rb'
+          settings[:octoconfig] = "#{OCTOCATALOG_DIFF_DIR}octocatalog_diff.cfg.rb"
         end
 
         if Process.respond_to?(:fork)
